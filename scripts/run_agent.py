@@ -23,13 +23,13 @@ async def main():
     # The MCP tools only work while this context is open, so the whole agent
     # run stays inside it.
     async with mount_tools(verbose=False) as tools:
-        recipes_tools = await initialize_recipes_agent(tools["recipes_tools"])
-        nutrition_tools = await initialize_nutrition_facts_agent(tools["nutrition_facts"])
+        recipes_agent = await initialize_recipes_agent(tools["recipes_tools"])
+        nutrition_facts_agent = await initialize_nutrition_facts_agent(tools["nutrition_facts"])
 
-        recipes_agent = create_recipes_tool_wrapper(recipes_tools)
-        nutrition_facts_agent = create_nutrition_facts_tool_wrapper(nutrition_tools)
+        recipe_agent_wrapper = create_recipes_tool_wrapper(recipes_agent)
+        nutrition_facts_wrapper = create_nutrition_facts_tool_wrapper(nutrition_facts_agent)
 
-        subagents = [recipes_agent, nutrition_facts_agent]
+        subagents = [recipe_agent_wrapper, nutrition_facts_wrapper]
 
         supervisor = await initialize_supervisor_agent(tools["user_tools"] + subagents + tools["supervisor_tools"])
 

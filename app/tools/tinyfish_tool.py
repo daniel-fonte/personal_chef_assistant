@@ -12,7 +12,7 @@ def create_controlled_tinifish(mcp_tool) -> list[BaseTool]:
 
         arguments = {
             "purpose": purpose,
-            "format": "markdown",
+            "format": "json",
             "urls": urls
         }
 

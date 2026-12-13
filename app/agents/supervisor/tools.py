@@ -1,11 +1,9 @@
 from langchain.tools import tool, ToolRuntime
-from langgraph.types import Command
-from langchain.messages import ToolMessage
-from app.core.state import SupervisorState
+from app.agents.supervisor.state import SupervisorState
 from app.core.context import UserContext
+from langchain_core.tools import BaseTool
 
-
-def user_tools():
+def user_tools() -> list[BaseTool]:
 
     @tool("get_username")
     def get_username(runtime: ToolRuntime[UserContext]) -> str:
@@ -22,25 +20,17 @@ def user_tools():
     return [ get_username ]
 
 
-def supervisor_state_tools():
-
-    @tool("update_user_request_state")
-    def update_user_request_state(user_request: str, runtime: ToolRuntime[UserContext, SupervisorState]):
-        """Set the user request in the conversation state."""
-
-        return Command(
-            update={
-                "user_request": user_request,
-                "messages": [ToolMessage("Successfully updated user_request state", tool_call_id=runtime.tool_call_id)]
-            }
-        )
+def supervisor_state_tools() -> list[BaseTool]:
 
     @tool("get_user_request")
     def get_user_request(runtime: ToolRuntime[UserContext, SupervisorState]) -> str:
-        """Get user request"""
+        """Get the last user request sent to the Recipes Agent."""
 
         user_request = runtime.state.get("user_request")
 
+        if not user_request:
+            return "No user request saved yet."
+
         return user_request
 
-    return [ update_user_request_state, get_user_request ]
+    return [ get_user_request ]

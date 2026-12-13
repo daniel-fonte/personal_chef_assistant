@@ -6,9 +6,8 @@ from langchain.mcp import MCPAdapter
 from app.mcp.connections import MCP_GROUP
 from app.tools.tavily_tool import create_controlled_tavily_tool
 from app.tools.tinyfish_tool import create_controlled_tinifish
-from app.agents.recipes.tools import recipes_state_tools
 from app.agents.supervisor.tools import user_tools, supervisor_state_tools
-from app.agents.nutrition_facts.tools import nutrition_facts_tools
+from app.tools.shared_tools import get_recipe
 
 TAVILY_TOOL_NAME = "tavily_tavily_search"
 TINYFISH_TOOL_NAME = "tinyFish_fetch_content"
@@ -48,8 +47,8 @@ async def mount_tools(max_tavily_calls: int = 5, verbose: bool = False) -> Async
 
         yield {
             "supervisor_tools": supervisor_state_tools(),
-            "recipes_tools": controlled_tavily + controlled_tinifish + recipes_state_tools(),
-            "nutrition_facts": nutrition_facts_tools(),
+            "recipes_tools": controlled_tavily + controlled_tinifish,
+            "nutrition_facts": [],
             "user_tools": user_tools()
         }
     

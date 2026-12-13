@@ -4,7 +4,7 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import SummarizationMiddleware, LLMToolSelectorMiddleware
 from app.agents.supervisor.prompts import SYSTEM_PROMPT, SUMMARY_PROMPT, TOOL_SELECTION_PROMPT
 from app.core.context import UserContext
-from app.core.state import SupervisorState
+from app.agents.supervisor.state import SupervisorState
 
 from langchain_groq import ChatGroq
 
@@ -19,7 +19,6 @@ TOOL_SELECTION_MODEL = "qwen3:4b"
 # TOOL_SELECTION_MODEL = "qwen/qwen3.8-27b"
 
 async def initialize_agent(tools):
-
     TOOL_SELECTION_LLM = ChatOllama(
         model=TOOL_SELECTION_MODEL,
         temperature=0,          # Essencial para seleção determinística
@@ -38,9 +37,9 @@ async def initialize_agent(tools):
         
     LLM = ChatOllama(
         model=MODEL,
-        temperature=0.3,
+        temperature=0.2,
         validate_model_on_init=True,
-        num_ctx=16384,
+        num_ctx=8192,
     )
 
     # SUMARIZE_LLM = ChatGroq(
@@ -77,8 +76,10 @@ async def initialize_agent(tools):
             ),
             LLMToolSelectorMiddleware(
                 model=TOOL_SELECTION_LLM,
-                max_tools=3,
-                always_include=["get_username", "update_user_request_state", "get_user_request"],
+                # nutrition_facts_agent always runs after recipes_agent in the same turn,
+                # but the selector only sees the user message and may leave it out.
+                # It is safe to always offer: it refuses to run without a recipe in state.
+                always_include=["get_username", "get_user_request", "nutrition_facts_agent"],
                 system_prompt=TOOL_SELECTION_PROMPT
             )
         ],
