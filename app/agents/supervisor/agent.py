@@ -1,3 +1,4 @@
+from langchain_core.language_models import BaseChatModel
 from langchain_ollama import ChatOllama
 from langgraph.checkpoint.memory import InMemorySaver
 from langchain.agents import create_agent
@@ -9,54 +10,46 @@ from app.agents.supervisor.state import SupervisorState
 from langchain_groq import ChatGroq
 
 # Ollama
-MODEL = "gpt-oss:20b"
-SUMARIZE_MODEL = "QyrouNnet/summarizer:400m"
-TOOL_SELECTION_MODEL = "qwen3:4b"
+# MODEL = "gpt-oss:20b"
+# SUMARIZE_MODEL = "QyrouNnet/summarizer:400m"
+# TOOL_SELECTION_MODEL = "qwen3:4b"
 
 # Groq
-# MODEL = "openai/gpt-oss-120b"
-# SUMARIZE_MODEL = "openai/gpt-oss-20b"
-# TOOL_SELECTION_MODEL = "qwen/qwen3.8-27b"
+MODEL = "openai/gpt-oss-120b"
+SUMARIZE_MODEL = "openai/gpt-oss-20b"
+TOOL_SELECTION_MODEL = "qwen/qwen3.8-27b"
+
+def create_llm(model: str, temperature: float, **kwargs) -> BaseChatModel:
+    # Ollama
+    # return ChatOllama(model=model, temperature=temperature, **kwargs)
+
+    # Groq
+    return ChatGroq(model=model, temperature=temperature, **kwargs)
 
 async def initialize_agent(tools):
-    TOOL_SELECTION_LLM = ChatOllama(
-        model=TOOL_SELECTION_MODEL,
-        temperature=0,          # Essencial para seleção determinística
-        num_ctx=4096,           # Contexto enxuto economiza VRAM e acelera o prefill
-        num_predict=1024,        # A resposta é apenas uma lista curta de nomes de tools
-        reasoning=False,        # Desativa tokens de "pensamento" no Qwen 3 para resposta instantânea
+    # Ollama kwargs usados antes:
+    #   LLM:                num_ctx=8192, validate_model_on_init=True (temperature=0.2)
+    #   SUMARIZE_LLM:       num_ctx=8192, num_predict=1024, reasoning=False
+    #   TOOL_SELECTION_LLM: num_ctx=4096, num_predict=1024, reasoning=False
+
+    # temperature=0: essencial para seleção determinística
+    SUMARIZE_LLM = create_llm(SUMARIZE_MODEL, temperature=0)
+
+    TOOL_SELECTION_LLM = create_llm(
+        TOOL_SELECTION_MODEL,
+        temperature=0,
+        # Sem raciocínio: os tokens de "pensamento" consumiam o orçamento e a
+        # chamada ToolSelectionResponse chegava sem o campo `tools`.
+        reasoning_effort="none",
+        max_tokens=800,
     )
 
-    SUMARIZE_LLM = ChatOllama(
-        model=SUMARIZE_MODEL,
-        temperature=0,          # Essencial para seleção determinística
-        num_ctx=8192,           # Contexto enxuto economiza VRAM e acelera o prefill
-        num_predict=1024,        # A resposta é apenas uma lista curta de nomes de tools
-        reasoning=False,        # Desativa tokens de "pensamento" no Qwen 3 para resposta instantânea   
+    LLM = create_llm(
+        MODEL,
+        temperature=0.3,
+        reasoning_effort="medium",
+        max_tokens=1024,
     )
-        
-    LLM = ChatOllama(
-        model=MODEL,
-        temperature=0.2,
-        validate_model_on_init=True,
-        num_ctx=8192,
-    )
-
-    # SUMARIZE_LLM = ChatGroq(
-    #     model=SUMARIZE_MODEL,
-    #     temperature=0,          # Essencial para seleção determinística
-    # )
-
-    # TOOL_SELECTION_LLM = ChatGroq(
-    #     model=TOOL_SELECTION_MODEL,
-    #     temperature=0,          # Essencial para seleção determinística,
-    # )
-
-    # LLM = ChatGroq(
-    #     model=MODEL,
-    #     temperature=0.3,
-    #     reasoning_effort='medium'
-    # )
 
     MEMORY = InMemorySaver()
 
@@ -90,9 +83,3 @@ async def initialize_agent(tools):
     )
 
     return AGENT
-
-    # STUDIO_AGENT = create_agent(
-    #     model=LLM,
-    #     tools=TOOLS,
-    #     system_prompt=SYSTEM_PROMPT
-    # )
