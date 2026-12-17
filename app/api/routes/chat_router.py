@@ -6,8 +6,8 @@ from langchain_core.messages import HumanMessage
 from app.api.deps import CurrentUserDep
 from app.api.dtos.chat_dto import ChatRequestDTO, ChatResponseDTO
 from app.tools.tavily_tool import tavily_state
-from app.context.search_context import SearchState
-from app.context.user_context import UserSchema
+from app.core.state import SearchState
+from app.core.context import UserContext
 
 router = APIRouter(tags=["chat"])
 
@@ -36,7 +36,7 @@ async def chat(
         result = await request.app.state.agent.ainvoke(
             {"messages": [HumanMessage(content=payload.message)]},
             config={"configurable": {"thread_id": thread_id}},
-            context=UserSchema(user_name=current_user.name, user_id=current_user.id),
+            context=UserContext(user_name=current_user.name, user_id=current_user.id),
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail="Falha ao processar a mensagem.") from exc
