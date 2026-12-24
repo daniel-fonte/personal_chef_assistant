@@ -19,7 +19,7 @@ def create_recipes_tool_wrapper(agent: CompiledStateGraph) -> BaseTool:
 
         Args:
             request: Full description of what the user wants, including servings,
-                dietary restrictions, allergies, available ingredients and any
+                available ingredients and any
                 other constraints.
         """
 

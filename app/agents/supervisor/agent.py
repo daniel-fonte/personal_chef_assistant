@@ -6,6 +6,7 @@ from langchain.agents.middleware import SummarizationMiddleware, LLMToolSelector
 from app.agents.supervisor.prompts import SYSTEM_PROMPT, SUMMARY_PROMPT, TOOL_SELECTION_PROMPT
 from app.core.context import UserContext
 from app.agents.supervisor.state import SupervisorState
+from langchain.agents.middleware import HumanInTheLoopMiddleware
 
 from langchain_groq import ChatGroq
 
@@ -26,7 +27,12 @@ def create_llm(model: str, temperature: float, **kwargs) -> BaseChatModel:
     # Groq
     return ChatGroq(model=model, temperature=temperature, **kwargs)
 
-async def initialize_agent(tools):
+async def initialize_agent(tools, with_memory: bool = True):
+    """Build the supervisor.
+
+    Pass `with_memory=False` when the platform provides persistence, as the
+    LangGraph API does: it refuses compiled graphs with their own checkpointer.
+    """
     # Ollama kwargs usados antes:
     #   LLM:                num_ctx=8192, validate_model_on_init=True (temperature=0.2)
     #   SUMARIZE_LLM:       num_ctx=8192, num_predict=1024, reasoning=False
@@ -51,31 +57,41 @@ async def initialize_agent(tools):
         max_tokens=1024,
     )
 
-    MEMORY = InMemorySaver()
+    MEMORY = InMemorySaver() if with_memory else None
+
+    # HITL = HumanInTheLoopMiddleware(
+    #     interrupt_on={
+    #         "recipes_agent": {
+    #             "allowed_decisions": ["respond"]
+    #         },
+    #     },
+    #     interrupt_mode="per_call",
+    # )
+
+    SUMMARIZATION = SummarizationMiddleware(
+        model=LLM,
+        trigger=[
+            ("tokens", 12000),
+            ("messages", 10),
+        ],
+        keep=("messages", 6),
+        summarizer=SUMARIZE_LLM,
+        summary_prompt=SUMMARY_PROMPT
+    )
+
+    TOOLSELECTOR = LLMToolSelectorMiddleware(
+        model=TOOL_SELECTION_LLM,
+        # nutrition_facts_agent always runs after recipes_agent in the same turn,
+        # but the selector only sees the user message and may leave it out.
+        # It is safe to always offer: it refuses to run without a recipe in state.
+        always_include=["nutrition_facts_agent", "recipes_agent"],
+        system_prompt=TOOL_SELECTION_PROMPT
+    )
 
     AGENT = create_agent(
         model=LLM,
         tools=tools,
-        middleware=[ 
-            SummarizationMiddleware(
-                model=LLM,
-                trigger=[
-                    ("tokens", 12000),
-                    ("messages", 10),
-                ],
-                keep=("messages", 6),
-                summarizer=SUMARIZE_LLM,
-                summary_prompt=SUMMARY_PROMPT
-            ),
-            LLMToolSelectorMiddleware(
-                model=TOOL_SELECTION_LLM,
-                # nutrition_facts_agent always runs after recipes_agent in the same turn,
-                # but the selector only sees the user message and may leave it out.
-                # It is safe to always offer: it refuses to run without a recipe in state.
-                always_include=["get_username", "get_user_request", "nutrition_facts_agent"],
-                system_prompt=TOOL_SELECTION_PROMPT
-            )
-        ],
+        middleware=[SUMMARIZATION, TOOLSELECTOR],
         checkpointer=MEMORY,
         system_prompt=SYSTEM_PROMPT,
         context_schema=UserContext,

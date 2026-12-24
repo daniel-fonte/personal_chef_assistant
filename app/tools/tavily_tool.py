@@ -9,7 +9,17 @@ from app.core.state import SearchState
 tavily_state: ContextVar[SearchState | None] = ContextVar("tavily_state", default=None)
 
 
-def create_controlled_tavily_tool(mcp_tool: BaseTool, max_calls: int = 1) -> list[BaseTool]:
+def create_controlled_tavily_tool(
+    mcp_tool: BaseTool,
+    max_calls: int = 1,
+    fallback_state: SearchState | None = None,
+) -> list[BaseTool]:
+    """Wrap the Tavily tool with a search limit per execution.
+
+    `fallback_state` is used when the caller did not set `tavily_state`. Pass it
+    only when the tool is built for a single execution, otherwise every
+    execution would share the same counter.
+    """
 
     @tool("tavily_search")
     async def controlled_tavily_search(query: str) -> str:
@@ -18,7 +28,7 @@ def create_controlled_tavily_tool(mcp_tool: BaseTool, max_calls: int = 1) -> lis
         if not query.strip():
             return "Erro: a pesquisa não pode estar vazia."
 
-        state = tavily_state.get()
+        state = tavily_state.get() or fallback_state
 
         if state is None:
             raise RuntimeError(

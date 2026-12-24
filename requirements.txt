@@ -5,9 +5,12 @@ langgraph>=1.0.3
 langgraph-cli[inmem]>=0.4.9
 langchain[mcp]
 langchain-groq
+langchain-google-genai
+cryptography
 fastapi>=0.115.0
 uvicorn[standard]>=0.30.0
 sqlmodel
 psycopg2-binary
 pwdlib[argon2]
 pyjwt>=2.9
+colorama; sys_platform == "win32"

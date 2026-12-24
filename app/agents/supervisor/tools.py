@@ -3,23 +3,6 @@ from app.agents.supervisor.state import SupervisorState
 from app.core.context import UserContext
 from langchain_core.tools import BaseTool
 
-def user_tools() -> list[BaseTool]:
-
-    @tool("get_username")
-    def get_username(runtime: ToolRuntime[UserContext]) -> str:
-        """Get current username from user"""
-
-        # runtime.context is None when the agent is invoked without context=
-        if runtime.context is None:
-            return "Username not available."
-
-        username = runtime.context.user_name
-
-        return username
-
-    return [ get_username ]
-
-
 def supervisor_state_tools() -> list[BaseTool]:
 
     @tool("get_user_request")
@@ -33,4 +16,15 @@ def supervisor_state_tools() -> list[BaseTool]:
 
         return user_request
 
-    return [ get_user_request ]
+    @tool()
+    def get_recipe(runtime: ToolRuntime[UserContext, SupervisorState]):
+        """Get recipe from Supervisor State"""
+
+        recipe = runtime.state.get("recipe")
+
+        if recipe is None:
+            return "Recipe not available."
+
+        return recipe
+
+    return [ get_user_request, get_recipe ]

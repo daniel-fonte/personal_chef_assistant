@@ -4,3 +4,4 @@ from dataclasses import dataclass, field
 class UserContext:
     user_name: str
     user_id: int
+    # food_allergies: list[str]

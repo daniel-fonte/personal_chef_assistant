@@ -60,6 +60,5 @@ async def main():
         finally:
             tavily_state.reset(token)
 
-
 if __name__ == "__main__":
     asyncio.run(main())
